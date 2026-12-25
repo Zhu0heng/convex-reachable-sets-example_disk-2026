@@ -1,6 +1,7 @@
 """Строит X(π) и находит минимум x₂(π) для A₁ и A₂."""
 
 import argparse
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -204,6 +205,10 @@ def compare_directions(output):
 # Читает параметры запуска и настраивает график для обоих вариантов задания.
 def main():
     """Вычисляет X(π) и J* для A₁ и A₂ и сохраняет общий рисунок."""
+    # В кодировке CP1251 нельзя вывести знаки ∈, → и ∞ в таблицах.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent,
                         help="Каталог для сохранения рисунков")
