@@ -144,17 +144,79 @@ def homework(output):
     plt.close(fig)
 
 
+# Сравнивает приближения при одинаковом шаге по времени.
+def compare_directions(output):
+    """Строит P⁻ и P⁺ для четырёх угловых сеток и измеряет расстояние между ними.
+
+    Для каждой вершины v внешнего многоугольника ищем ближайшую точку w
+    внутреннего. Расстояние Хаусдорфа δ равно максимуму длин v − w.
+    """
+    steps = 512
+    counts = (4, 8, 12, 48)
+    angles = np.linspace(0, 2 * np.pi, 721)
+    circle = np.column_stack((np.cos(angles), np.sin(angles)))
+    ink = "#182f48"
+    muted = "#475f75"
+    fig, axes = plt.subplots(2, len(counts), figsize=(12, 8))
+    fig.subplots_adjust(left=0.095, right=0.98, bottom=0.14, top=0.806,
+                        wspace=0.09, hspace=0.30)
+    fig.text(0.03, 0.946, "Как число направлений влияет на точность",
+             fontsize=19, weight="bold", color=ink)
+    fig.text(0.97, 0.946, "T = π     ·     m = 512", ha="right", fontsize=13, color=muted)
+
+    # Начальное множество состоит из одной точки (1, 0) при любом направлении.
+    start = INITIAL.argmax(np.zeros(2))
+    for row, (A, name) in enumerate(((ZERO, "A₁"), (ROTATION, "A₂"))):
+        reach = Reachability(A, INITIAL, UNIT_DISK, 0, T, steps=steps)
+        center = reach.F_total @ start
+        for col, n in enumerate(counts):
+            ax = axes[row, col]
+            inner, outer = reach.polygons(directions=n)
+            gap = max(np.linalg.norm(v - nearest_point(inner, v)) for v in outer)
+            # Один масштаб для всех панелей. Центр окна совпадает с центром круга.
+            ax.set_aspect("equal")
+            ax.set_xlim(center[0] - 3.42, center[0] + 3.42)
+            ax.set_ylim(-3.42, 3.42)
+            ax.set_axis_off()
+            bounds_plot(ax, inner, outer)
+            ax.plot(*(center + T * circle).T, color=ink, lw=1.0, zorder=5)
+            ax.scatter(*inner.T, s=15 if n <= 12 else 5, color="#167687", zorder=6)
+            ax.scatter(*center, s=14, color=ink, zorder=6)
+            ax.annotate(f"({center[0]:.0f}, 0)", center, xytext=(0, -16),
+                        textcoords="offset points", ha="center", color=muted, fontsize=10)
+            if row == 0:
+                ax.set_title(f"N = {n}    ·    {360 / n:g}°".replace(".", ","),
+                             color=ink, fontsize=13, weight="bold", pad=10)
+            if col == 0:
+                ax.text(-0.19, 0.5, name, transform=ax.transAxes, color=ink,
+                        fontsize=19, weight="bold", ha="center", va="center")
+            ax.text(0.5, -0.065, f"δ = {gap:.6f}".replace(".", ","),
+                    transform=ax.transAxes, ha="center", fontsize=12, color=muted)
+
+    lines = axes[0, 0].get_lines()
+    fig.legend(lines, ["Внешняя оценка P⁺", "Внутренняя оценка P⁻", "Точная граница X(π)"],
+               loc="lower center", bbox_to_anchor=(0.52, 0.018), ncols=3,
+               frameon=False, fontsize=12, labelcolor=ink)
+    fig.savefig(output / "directions.png", dpi=180)
+    plt.close(fig)
+
+
 # Читает параметры запуска и настраивает график для обоих вариантов задания.
 def main():
     """Вычисляет X(π) и J* для A₁ и A₂ и сохраняет общий рисунок."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent,
-                        help="Каталог для сохранения рисунка homework.png")
-    output = parser.parse_args().out
+                        help="Каталог для сохранения рисунков")
+    parser.add_argument("--compare", action="store_true",
+                        help="Дополнительно сохранить сравнение угловых сеток в directions.png")
+    args = parser.parse_args()
+    output = args.out
     output.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.family": "DejaVu Sans", "axes.spines.top": False,
                          "axes.spines.right": False, "font.size": 10})
     homework(output)
+    if args.compare:
+        compare_directions(output)
 
 
 if __name__ == "__main__":
